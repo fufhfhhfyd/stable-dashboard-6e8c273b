@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Video, Settings as SettingsIcon, Plus, RefreshCw, Loader2, Upload, PlayCircle, CheckCircle2, Download, X } from 'lucide-react';
+import { Video, Settings as SettingsIcon, Plus, RefreshCw, Loader2, Upload, PlayCircle, CheckCircle2, Download, X, Trash2 } from 'lucide-react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 
@@ -138,6 +138,36 @@ const Index = () => {
     } catch (err: any) {
       console.error('Update error:', err);
       showNotification('error', err.message);
+    }
+  };
+
+  const deleteVideo = async (videoId: string) => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      showNotification('error', 'Supabase not configured');
+      return;
+    }
+
+    if (!confirm('Are you sure you want to delete this post? This action cannot be undone.')) {
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from(settings.tableName)
+        .delete()
+        .eq('id', videoId);
+
+      if (error) throw error;
+      
+      setVideos(prev => prev.filter(v => v.id !== videoId));
+      showNotification('success', 'Post deleted successfully');
+    } catch (err: any) {
+      console.error('Delete error:', err);
+      showNotification('error', err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -360,6 +390,13 @@ const Index = () => {
                           </button>
                         </>
                       )}
+                      <button 
+                          onClick={() => deleteVideo(video.id)}
+                          className="w-full py-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl shadow-medium hover:shadow-large transition-all flex justify-center items-center gap-2"
+                      >
+                          <X size={18} />
+                          Delete Post
+                      </button>
                     <p className="text-center text-[10px] text-muted-foreground mt-2">
                       ID: {video.id}
                     </p>
@@ -495,7 +532,7 @@ const Index = () => {
           }
         }
 
-        // Send data directly to n8n webhook with file URL instead of Base64
+        // Send data directly to n8n webhook with file URL, and base64 as fallback
         const webhookPayload = {
           // Ad creation details
           type: activeTab,
@@ -507,7 +544,8 @@ const Index = () => {
           product_name: productName || null,
           product_description: productDescription || null,
           aspect_ratio: aspectRatio,
-          file_url: fileUrl, // Send URL instead of Base64 data
+          file_url: fileUrl, // Send URL if available
+          file_data: fileUrl ? null : filePreview, // Send base64 as fallback when URL is not available
           timestamp: new Date().toISOString()
         };
 
@@ -557,7 +595,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'reels' ? 'bg-white border-b-2 border-accent text-accent shadow-soft' : 'text-slate-900 hover:text-accent hover:bg-white/50'}`}
+              className={`flex-1 py-4 text-sm font-bold transition-all ${activeTab === 'reels' ? 'bg-white border-b-2 border-accent text-accent shadow-soft' : 'text-black hover:text-accent hover:bg-white/50'}`}
             >
               Update Product Image
             </button>
@@ -567,7 +605,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'product' ? 'bg-white border-b-2 border-blue-500 text-blue-600 shadow-soft' : 'text-slate-900 hover:text-blue-600 hover:bg-white/50'}`}
+              className={`flex-1 py-4 text-sm font-bold transition-all ${activeTab === 'product' ? 'bg-white border-b-2 border-blue-500 text-blue-600 shadow-soft' : 'text-black hover:text-blue-600 hover:bg-white/50'}`}
             >
               Product Ads
             </button>
@@ -577,7 +615,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'ugc' ? 'bg-white border-b-2 border-purple-500 text-purple-600 shadow-soft' : 'text-slate-900 hover:text-purple-600 hover:bg-white/50'}`}
+              className={`flex-1 py-4 text-sm font-bold transition-all ${activeTab === 'ugc' ? 'bg-white border-b-2 border-purple-500 text-purple-600 shadow-soft' : 'text-black hover:text-purple-600 hover:bg-white/50'}`}
             >
               UGC Ads
             </button>
