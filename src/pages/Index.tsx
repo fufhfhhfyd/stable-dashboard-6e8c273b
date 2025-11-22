@@ -441,50 +441,58 @@ const Index = () => {
         if (file || filePreview) {
           const supabase = getSupabase();
           if (!supabase) {
-            showNotification('error', 'Please configure Supabase in Settings to upload files');
-            setLoading(false);
-            return;
-          }
-
-          // Get or convert file to blob
-          let fileToUpload: File;
-          if (file) {
-            fileToUpload = file;
-          } else if (filePreview) {
-            // Convert base64 to blob if using saved preview
-            const response = await fetch(filePreview);
-            const blob = await response.blob();
-            fileToUpload = new File([blob], 'uploaded-file', { type: blob.type });
+            console.log('Supabase not configured, continuing without file upload');
+            // Continue without throwing error - webhook will handle file data differently
           } else {
-            throw new Error('No file available');
+            try {
+              // Get or convert file to blob
+              let fileToUpload: File;
+              if (file) {
+                fileToUpload = file;
+              } else if (filePreview) {
+                // Convert base64 to blob if using saved preview
+                const response = await fetch(filePreview);
+                const blob = await response.blob();
+                fileToUpload = new File([blob], 'uploaded-file', { type: blob.type });
+              } else {
+                throw new Error('No file available');
+              }
+
+              // Generate unique filename
+              const timestamp = Date.now();
+              const fileExt = fileToUpload.name.split('.').pop();
+              const fileName = `${activeTab}_${timestamp}.${fileExt}`;
+              const filePath = `ads/${fileName}`;
+
+              // Upload to Supabase Storage
+              console.log('Uploading file to Supabase Storage:', filePath);
+              const { data: uploadData, error: uploadError } = await supabase.storage
+                .from('ad-files')
+                .upload(filePath, fileToUpload, {
+                  cacheControl: '3600',
+                  upsert: false
+                });
+
+              if (uploadError) {
+                console.warn('File upload to Supabase failed:', uploadError.message);
+                if (uploadError.message.includes('Bucket not found')) {
+                  showNotification('error', 'Storage bucket "ad-files" not found. Please run the SQL in supabase-storage-setup.sql file in your Supabase SQL Editor.');
+                }
+                // Continue without URL - webhook might handle files differently
+              } else {
+                // Get public URL
+                const { data: urlData } = supabase.storage
+                  .from('ad-files')
+                  .getPublicUrl(filePath);
+
+                fileUrl = urlData.publicUrl;
+                console.log('File uploaded successfully. URL:', fileUrl);
+              }
+            } catch (storageError: any) {
+              console.warn('Storage operation failed:', storageError.message);
+              // Continue without URL
+            }
           }
-
-          // Generate unique filename
-          const timestamp = Date.now();
-          const fileExt = fileToUpload.name.split('.').pop();
-          const fileName = `${activeTab}_${timestamp}.${fileExt}`;
-          const filePath = `ads/${fileName}`;
-
-          // Upload to Supabase Storage
-          console.log('Uploading file to Supabase Storage:', filePath);
-          const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('ad-files')
-            .upload(filePath, fileToUpload, {
-              cacheControl: '3600',
-              upsert: false
-            });
-
-          if (uploadError) {
-            throw new Error(`File upload failed: ${uploadError.message}`);
-          }
-
-          // Get public URL
-          const { data: urlData } = supabase.storage
-            .from('ad-files')
-            .getPublicUrl(filePath);
-
-          fileUrl = urlData.publicUrl;
-          console.log('File uploaded successfully. URL:', fileUrl);
         }
 
         // Send data directly to n8n webhook with file URL instead of Base64
@@ -549,7 +557,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'reels' ? 'bg-white border-b-2 border-accent text-accent shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'reels' ? 'bg-white border-b-2 border-accent text-accent shadow-soft' : 'text-slate-900 hover:text-accent hover:bg-white/50'}`}
             >
               Update Product Image
             </button>
@@ -559,7 +567,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'product' ? 'bg-white border-b-2 border-blue-500 text-blue-600 shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'product' ? 'bg-white border-b-2 border-blue-500 text-blue-600 shadow-soft' : 'text-slate-900 hover:text-blue-600 hover:bg-white/50'}`}
             >
               Product Ads
             </button>
@@ -569,7 +577,7 @@ const Index = () => {
                 setFile(null); 
                 setFilePreview(null); 
               }}
-              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'ugc' ? 'bg-white border-b-2 border-purple-500 text-purple-600 shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`flex-1 py-4 text-sm font-semibold transition-all ${activeTab === 'ugc' ? 'bg-white border-b-2 border-purple-500 text-purple-600 shadow-soft' : 'text-slate-900 hover:text-purple-600 hover:bg-white/50'}`}
             >
               UGC Ads
             </button>
